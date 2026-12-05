@@ -116,7 +116,7 @@ export function Hero({ onOrderClick }: HeroProps) {
                 transition={{ duration: 1, ease: EASE, delay: 0.35 }}
                 className="block bg-gradient-to-r from-accent via-white to-accent bg-clip-text text-6xl italic text-transparent sm:text-7xl lg:text-[5.5rem] xl:text-[6.5rem]"
               >
-                Excellence
+                Excellencee
               </motion.span>
             </span>
           </h1>
