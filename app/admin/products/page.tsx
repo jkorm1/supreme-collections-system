@@ -34,6 +34,7 @@ export default function ProductsPage() {
   const [isBulkMode, setIsBulkMode] = useState(false);
   const [bulkProducts, setBulkProducts] = useState([{ ...defaultProduct }]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
 
   useEffect(() => {
@@ -135,6 +136,34 @@ export default function ProductsPage() {
     });
   };
 
+  // Sends the chosen photo to /api/upload and hands back the Cloudinary link
+  const handleImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    onUploaded: (url: string) => void,
+  ) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+
+      const res = await fetch("/api/upload", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      onUploaded(data.url);
+    } catch (err) {
+      console.error("Image upload failed:", err);
+      alert("Image upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+      input.value = "";
+    }
+  };
+
   const addBulkRow = () => {
     setBulkProducts((prev) => [...prev, { ...defaultProduct }]);
   };
@@ -145,6 +174,7 @@ export default function ProductsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) return;
     setIsSubmitting(true);
     setMessage({ type: "", text: "" });
 
@@ -324,7 +354,7 @@ export default function ProductsPage() {
                       {product.Category}
                     </td>
                     <td className="px-6 py-4 font-semibold text-primary">
-                      GHS {product.Price.toFixed(2)}
+                      GHS {Number(product.Price).toFixed(2)}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex gap-2">
@@ -380,6 +410,7 @@ export default function ProductsPage() {
                       <button
                         type="button"
                         onClick={() => removeBulkRow(index)}
+                        disabled={uploading}
                         className="text-red-500 hover:text-red-700"
                       >
                         <X className="w-4 h-4" />
@@ -434,13 +465,28 @@ export default function ProductsPage() {
                     />
                   </div>
                   <div>
-                    <Label>Image URL</Label>
+                    <Label>Product Image</Label>
                     <Input
-                      name="Image_URL"
-                      type="url"
-                      value={prod.Image_URL}
-                      onChange={(e) => handleBulkChange(index, e)}
+                      type="file"
+                      accept="image/*"
+                      disabled={uploading}
+                      onChange={(e) =>
+                        handleImageUpload(e, (url) =>
+                          setBulkProducts((prev) =>
+                            prev.map((p, i) =>
+                              i === index ? { ...p, Image_URL: url } : p,
+                            ),
+                          ),
+                        )
+                      }
                     />
+                    {prod.Image_URL && (
+                      <img
+                        src={prod.Image_URL}
+                        alt="Preview"
+                        className="mt-2 w-20 h-20 rounded object-cover"
+                      />
+                    )}
                   </div>
                 </div>
               ))}
@@ -459,8 +505,12 @@ export default function ProductsPage() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Saving..." : "Add All Products"}
+                <Button type="submit" disabled={isSubmitting || uploading}>
+                  {uploading
+                    ? "Uploading..."
+                    : isSubmitting
+                      ? "Saving..."
+                      : "Add All Products"}
                 </Button>
               </div>
             </form>
@@ -522,17 +572,25 @@ export default function ProductsPage() {
               </div>
 
               <div>
-                <Label htmlFor="Image_URL">Image URL</Label>
+                <Label htmlFor="Image">Product Image</Label>
                 <Input
-                  id="Image_URL"
-                  name="Image_URL"
-                  type="url"
-                  value={formData.Image_URL}
-                  onChange={handleChange}
-                  placeholder="https://example.com/image.jpg"
-                  pattern="https?://.+"
-                  title="Please enter a valid URL starting with http:// or https://"
+                  id="Image"
+                  type="file"
+                  accept="image/*"
+                  disabled={uploading}
+                  onChange={(e) =>
+                    handleImageUpload(e, (url) =>
+                      setFormData((prev) => ({ ...prev, Image_URL: url })),
+                    )
+                  }
                 />
+                {formData.Image_URL && (
+                  <img
+                    src={formData.Image_URL}
+                    alt="Preview"
+                    className="mt-2 w-20 h-20 rounded object-cover"
+                  />
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t">
@@ -543,12 +601,14 @@ export default function ProductsPage() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting
-                    ? "Saving..."
-                    : isEditing
-                      ? "Update Product"
-                      : "Add Product"}
+                <Button type="submit" disabled={isSubmitting || uploading}>
+                  {uploading
+                    ? "Uploading..."
+                    : isSubmitting
+                      ? "Saving..."
+                      : isEditing
+                        ? "Update Product"
+                        : "Add Product"}
                 </Button>
               </div>
             </form>
